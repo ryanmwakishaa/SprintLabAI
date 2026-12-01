@@ -129,7 +129,7 @@ function tempoMain(phase: Phase, mult: number): ExerciseBlock {
   };
 }
 
-function gymExplosiveBlock(): ExerciseBlock {
+function homeExplosiveBlock(): ExerciseBlock {
   return {
     title: 'Home-Based Explosive Strength & Plyometrics',
     purpose: 'Develop sprint-specific power using bodyweight, resistance bands and available ankle weights. No gym machines, barbells, trap bars, boxes or medicine balls.',
@@ -143,7 +143,7 @@ function gymExplosiveBlock(): ExerciseBlock {
   };
 }
 
-function gymStrengthBlock(): ExerciseBlock {
+function homeStrengthBlock(): ExerciseBlock {
   return {
     title: 'Home-Based Strength & Hypertrophy',
     purpose: 'Build and maintain strength with bodyweight, resistance bands and ankle weights only. No gym access or conventional weight-room equipment required.',
@@ -198,7 +198,7 @@ export const SESSION_TEMPLATES: Record<string, SessionTemplate> = {
         mobilityBlock(),
         sprintDrillBlock(),
         accelMain(phase, mult),
-        gymExplosiveBlock(),
+        homeExplosiveBlock(),
         cooldownBlock(),
       ],
       target_times: 'Log 10m and 20m splits if you have a laser or timer available.',
@@ -216,7 +216,7 @@ export const SESSION_TEMPLATES: Record<string, SessionTemplate> = {
         mobilityBlock(true),
         sprintDrillBlock(),
         maxVMain(phase, mult),
-        gymExplosiveBlock(),
+        homeExplosiveBlock(),
         cooldownBlock(),
       ],
       target_times: 'Target: flying 20m within 5% of your personal best flying time.',
@@ -270,7 +270,7 @@ export const SESSION_TEMPLATES: Record<string, SessionTemplate> = {
         mobilityBlock(),
         sprintDrillBlock(),
         tempoMain(phase, mult),
-        gymStrengthBlock(),
+        homeStrengthBlock(),
         cooldownBlock(),
       ],
       estimated_duration_min: Math.round(80 * (0.7 + 0.3 * mult)),
@@ -286,7 +286,7 @@ export const SESSION_TEMPLATES: Record<string, SessionTemplate> = {
         warmupBlock('strength'),
         mobilityBlock(),
         sprintDrillBlock(),
-        gymStrengthBlock(),
+        homeStrengthBlock(),
         prehabBlock(),
         cooldownBlock(),
       ],
