@@ -74,8 +74,8 @@ function accelMain(phase: Phase, mult: number): ExerciseBlock {
     items: [
       { name: 'Block or 2-point start 10m sprints', detail: 'Maximal intent from first step. Drive low, aggressive punch of the ground, chase full extension', sets: reps, reps: '10m', recovery: '2-3 min full recovery' },
       { name: '20m acceleration from 3-point stance', detail: 'Explode from the front, gradual rise over first 15m, don’t stand up too early', sets: Math.max(2, Math.round(3 * mult)), reps: '20m', recovery: '3 min' },
-      { name: 'Push-up start / med-ball starts', detail: 'Emphasises the drive angle and first-step power', sets: 2, reps: '10m', recovery: '2 min' },
-      { name: 'Sled push or hill sprint 15m', detail: 'Load light enough that posture stays sprint-like (~10-15% bodyweight sled). Walk-back recovery', sets: Math.max(2, Math.round(4 * mult)), reps: '15m', recovery: '2 min' },
+      { name: 'Falling starts', detail: 'Lean from the ankles and project forward into the first 10m; use a controlled, stable start position', sets: 3, reps: '10m', recovery: '2 min' },
+      { name: 'Partner- or anchor-resisted band starts', detail: 'Use a speed band around the waist with a secure partner/anchor; keep resistance light enough to preserve sprint posture. Skip if no safe anchor is available', sets: Math.max(2, Math.round(3 * mult)), reps: '10m', recovery: '2 min' },
     ],
   };
 }
@@ -131,29 +131,29 @@ function tempoMain(phase: Phase, mult: number): ExerciseBlock {
 
 function gymExplosiveBlock(): ExerciseBlock {
   return {
-    title: 'Explosive Strength & Plyometrics',
-    purpose: 'Convert gym strength into sprint-specific power. Quality contacts and full intent on every rep.',
+    title: 'Home-Based Explosive Strength & Plyometrics',
+    purpose: 'Develop sprint-specific power using bodyweight, resistance bands and available ankle weights. No gym machines, barbells, trap bars, boxes or medicine balls.',
     items: [
-      { name: 'Trap bar jump (or squat jump)', detail: '20-30% of max, jump for height, land softly, reset between reps', sets: 4, reps: '3', recovery: '2 min' },
-      { name: 'Depth jumps off 30-45cm box', detail: 'Step off, minimal ground contact time, explode vertically. Stop if contact quality drops', sets: 3, reps: '5', recovery: '2-3 min' },
-      { name: 'Bounding (alternate-leg) 20m', detail: 'Maximum horizontal projection, punch the ground back underneath the hips', sets: 3, reps: '20m', recovery: '2 min' },
-      { name: 'Single-leg pogo hops', detail: 'Stiff ankle, minimal knee bend, maximum ground contacts per second', sets: 3, reps: '20s each leg', recovery: '90s' },
-      { name: 'Med-ball chest throw / rotational throw', detail: 'Maximal intent, full body extension', sets: 3, reps: '5', recovery: '90s' },
+      { name: 'Bodyweight squat jumps', detail: 'Jump powerfully, land quietly and reset fully between reps', sets: 3, reps: '5', recovery: '2 min' },
+      { name: 'Standing broad jumps', detail: 'Project horizontally with controlled landings; stop if landing quality drops', sets: 3, reps: '4', recovery: '2 min' },
+      { name: 'Alternate-leg bounds', detail: 'Stay tall, project forward and keep contacts controlled', sets: 3, reps: '20m', recovery: '2 min' },
+      { name: 'Single-leg pogo hops', detail: 'Stiff ankle, small controlled contacts; use low volume and stop if the Achilles or foot becomes uncomfortable', sets: 2, reps: '10 each leg', recovery: '90s' },
+      { name: 'Band-resisted knee drives', detail: 'Anchor the resistance band securely; drive one knee up quickly while keeping the pelvis level', sets: 3, reps: '8 each leg', recovery: '60-90s' },
     ],
   };
 }
 
 function gymStrengthBlock(): ExerciseBlock {
   return {
-    title: 'General Strength & Hypertrophy',
-    purpose: 'Build the raw strength base that supports sprint-specific power. Heavy compound lifts, controlled tempo.',
+    title: 'Home-Based Strength & Hypertrophy',
+    purpose: 'Build and maintain strength with bodyweight, resistance bands and ankle weights only. No gym access or conventional weight-room equipment required.',
     items: [
-      { name: 'Trap bar deadlift', detail: 'Bar speed intent on every rep, neutral spine, push the floor away', sets: 4, reps: '3-5 @ 80-88%', recovery: '3 min' },
-      { name: 'Back squat (or front squat)', detail: 'Full depth under control, drive up hard', sets: 4, reps: '5 @ 75-82%', recovery: '3 min' },
-      { name: 'Nordic hamstring curl / eccentric leg curl', detail: 'Lower for 4-5s, push back up. Key hamstring injury-proofing exercise', sets: 3, reps: '5-6', recovery: '2 min' },
-      { name: 'Bulgarian split squat', detail: 'Rear foot elevated, vertical shin on front leg, controlled down, explosive up', sets: 3, reps: '8 each leg', recovery: '90s' },
-      { name: 'Single-leg calf raises', detail: 'Full stretch at the bottom, pause, strong contraction up', sets: 4, reps: '12 each leg', recovery: '60s' },
-      { name: 'Weighted hip thrust', detail: 'Squeeze glutes hard at the top, ribs down', sets: 3, reps: '8-10', recovery: '90s' },
+      { name: 'Band-resisted split squats', detail: 'Stand on the band and hold it at shoulder level; control the lowering phase and drive up strongly', sets: 3, reps: '8-10 each leg', recovery: '90s' },
+      { name: 'Single-leg Romanian deadlift', detail: 'Use an ankle weight or band if available; hinge at the hip with a neutral spine and controlled balance', sets: 3, reps: '8 each leg', recovery: '90s' },
+      { name: 'Banded hamstring curls', detail: 'Secure the band safely and curl through a controlled range; avoid jerking the resistance', sets: 3, reps: '12-15', recovery: '60-90s' },
+      { name: 'Single-leg calf raises', detail: 'Use bodyweight or an ankle weight; pause at the top and lower slowly', sets: 3, reps: '12-15 each leg', recovery: '60s' },
+      { name: 'Banded glute bridges', detail: 'Place the band above the knees, keep ribs down and squeeze glutes at the top', sets: 3, reps: '12-15', recovery: '60s' },
+      { name: 'Push-ups', detail: 'Maintain a straight line from head to heel; use a controlled range', sets: 3, reps: '8-15', recovery: '60s' },
     ],
   };
 }
