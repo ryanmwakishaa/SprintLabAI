@@ -20,6 +20,16 @@ export default function CoachScreen() {
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+
+  function speakReply(text: string) {
+    if (!voiceEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 1;
+    utterance.pitch = 1;
+    window.speechSynthesis.speak(utterance);
+  }
   const today = todayStr();
 
   async function sendMessage(event: React.FormEvent<HTMLFormElement>) {
@@ -76,6 +86,7 @@ export default function CoachScreen() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || 'The local coach could not respond.');
       setChat([...nextChat, { role: 'assistant', content: data.reply }]);
+      speakReply(data.reply);
     } catch (error) {
       setChatError(error instanceof Error ? error.message : 'Could not reach the local coach.');
     } finally {
@@ -214,7 +225,19 @@ export default function CoachScreen() {
             <h2 className="font-semibold text-white">Talk to your local AI coach</h2>
             <p className="mt-1 text-xs text-zinc-500">Powered by Qwen running on your computer. No OpenAI API required.</p>
           </div>
-          <span className="rounded-full border border-emerald-500/30 px-2 py-1 text-[10px] font-medium text-emerald-400">LOCAL</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (voiceEnabled) window.speechSynthesis?.cancel();
+                setVoiceEnabled((enabled) => !enabled);
+              }}
+              className="rounded-full border border-white/10 px-2 py-1 text-[10px] font-medium text-zinc-300 hover:bg-white/5"
+            >
+              Voice: {voiceEnabled ? 'On' : 'Off'}
+            </button>
+            <span className="rounded-full border border-emerald-500/30 px-2 py-1 text-[10px] font-medium text-emerald-400">LOCAL</span>
+          </div>
         </div>
         <div className="mb-3 max-h-80 space-y-3 overflow-y-auto rounded-xl bg-black/20 p-3">
           {chat.length === 0 && (
@@ -242,7 +265,7 @@ export default function CoachScreen() {
             {sending ? '…' : 'Send'}
           </button>
         </form>
-        <p className="mt-2 text-[10px] text-zinc-600">For local development on this computer only. The coach does not diagnose injuries or replace professional medical care.</p>
+        <p className="mt-2 text-[10px] text-zinc-600">Spoken replies use your browser's built-in voice. For local development on this computer only. The coach does not diagnose injuries or replace professional medical care.</p>
       </Card>
 
       <SectionTitle>Coaching insights</SectionTitle>
