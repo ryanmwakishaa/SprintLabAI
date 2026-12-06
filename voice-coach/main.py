@@ -6,6 +6,7 @@ should not be exposed to the public internet without authentication.
 from __future__ import annotations
 
 import os
+import re
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
@@ -178,13 +179,38 @@ def get_piper_voice():
 
 
 @app.post("/api/tts")
+def clean_spoken_text(text: str) -> str:
+    """Remove Markdown and visual-only formatting before speech synthesis."""
+    text = re.sub(r"```[\s\S]*?```", " ", text)  # fenced code
+    text = re.sub(r"`([^\`]+)`", r"\1", text)  # inline code
+    text = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", text)  # image alt text
+    text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)  # link labels
+    text = re.sub(r"^\s{0,3}#{1,6}\s*", "", text, flags=re.MULTILINE)
+    text = re.sub(r"^\s*>\s?", "", text, flags=re.MULTILINE)
+    text = re.sub(r"^\s*[-*_]{3,}\s*$", " ", text, flags=re.MULTILINE)
+    text = re.sub(r"\*\*(.*?)\*\*|__(.*?)__", lambda m: m.group(1) or m.group(2), text, flags=re.DOTALL)
+    text = re.sub(r"(?<!\w)[*_](.*?)[*_](?!\w)", r"\1", text, flags=re.DOTALL)
+    text = re.sub(r"~~(.*?)~~", r"\1", text, flags=re.DOTALL)
+    text = re.sub(r"^\s*[-*+]\s+", "", text, flags=re.MULTILINE)
+    text = re.sub(r"^\s*\d+[.)]\s+", "", text, flags=re.MULTILINE)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    text = re.sub(r"[ \t]+", " ", text)
+    return text.strip()
+
+
 def text_to_speech(request: SpeechRequest):
-    """Synthesize speech locally and return a WAV audio stream."""
+    """Synthesize cleaned, paced speech locally and return a WAV audio stream."""
+    spoken_text = clean_spoken_text(request.text)
+    if not spoken_text:
+        raise HTTPException(status_code=400, detail="There is no readable text to speak.")
     voice = get_piper_voice()
     audio_buffer = BytesIO()
     try:
+        from piper import SynthesisConfig
+        # Slightly slower delivery and a little more variation than Piper defaults.
+        synthesis = SynthesisConfig(length_scale=1.04, noise_scale=0.72, noise_w_scale=0.85)
         with wave.open(audio_buffer, "wb") as wav_file:
-            voice.synthesize_wav(request.text, wav_file)
+            voice.synthesize_wav(spoken_text, wav_file, syn_config=synthesis)
         audio_buffer.seek(0)
         return StreamingResponse(audio_buffer, media_type="audio/wav")
     except Exception as exc:
