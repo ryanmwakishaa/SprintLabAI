@@ -1,9 +1,6 @@
 # SprintLabAI Local Voice Coach API
 
-This is the first backend step for the self-hosted Voice Coach prototype. It
-connects a local React development app to Ollama running on the same computer.
-This phase provides text chat only; speech recognition and speech synthesis
-will be added after the API is working.
+This backend connects the SprintLabAI React app to Ollama and Piper running on the same computer. It provides local coaching chat and local text-to-speech. Speech recognition will be added in a later phase.
 
 ## Requirements
 
@@ -11,6 +8,7 @@ will be added after the API is working.
 - Python 3.10 or newer
 - Ollama installed and running
 - The `qwen2.5:3b` model pulled in Ollama
+- Piper TTS and an English voice model (installed in the steps below)
 
 ## Start the API
 
@@ -21,6 +19,10 @@ cd "C:\Sprint Project\SprintLabAI\voice-coach"
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 py -m pip install -r requirements.txt
+New-Item -ItemType Directory -Force .\voices | Out-Null
+Set-Location .\voices
+py -m piper_tts.download_voices en_US-lessac-medium
+Set-Location ..
 py -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
@@ -37,6 +39,16 @@ Keep Ollama running. In a second PowerShell window, check the API:
 ```powershell
 Invoke-RestMethod http://127.0.0.1:8000/api/health
 ```
+
+Test Piper speech synthesis from a second PowerShell window (the API must be running):
+
+```powershell
+$tts = @{ text = "SprintLabAI local voice test. Stay relaxed and run with quality." } | ConvertTo-Json
+Invoke-WebRequest -Uri http://127.0.0.1:8000/api/tts -Method Post -ContentType "application/json" -Body $tts -OutFile .\piper-test.wav
+Start-Process .\piper-test.wav
+```
+
+The Coach AI screen will request Piper audio automatically when it is available. If Piper is not installed or its voice model is missing, the browser voice remains the fallback.
 
 Then send a test coaching message:
 
@@ -67,6 +79,7 @@ Optional environment variables:
 - `OLLAMA_BASE_URL`: defaults to `http://127.0.0.1:11434`
 - `OLLAMA_MODEL`: defaults to `qwen2.5:3b`
 - `OLLAMA_TIMEOUT_SECONDS`: defaults to `120`
+- `PIPER_MODEL_PATH`: defaults to `voice-coach/voices/en_US-lessac-medium.onnx`
 
 ## Safety and network scope
 
