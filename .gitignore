@@ -21,3 +21,8 @@ dist-ssr
 *.sln
 *.sw?
 .env
+
+# Python voice-coach environment and cache
+voice-coach/.venv/
+voice-coach/__pycache__/
+voice-coach/*.py[cod]
