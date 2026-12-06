@@ -26,3 +26,7 @@ dist-ssr
 voice-coach/.venv/
 voice-coach/__pycache__/
 voice-coach/*.py[cod]
+
+# Downloaded Piper voice models (keep model weights out of Git)
+voice-coach/voices/*.onnx
+voice-coach/voices/*.onnx.json
