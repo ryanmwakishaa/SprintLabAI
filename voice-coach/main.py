@@ -178,7 +178,6 @@ def get_piper_voice():
         raise HTTPException(status_code=500, detail=f"Could not load Piper voice: {exc}") from exc
 
 
-@app.post("/api/tts")
 def clean_spoken_text(text: str) -> str:
     """Remove Markdown and visual-only formatting before speech synthesis."""
     text = re.sub(r"```[\s\S]*?```", " ", text)  # fenced code
@@ -198,6 +197,8 @@ def clean_spoken_text(text: str) -> str:
     return text.strip()
 
 
+
+@app.post("/api/tts")
 def text_to_speech(request: SpeechRequest):
     """Synthesize cleaned, paced speech locally and return a WAV audio stream."""
     spoken_text = clean_spoken_text(request.text)
