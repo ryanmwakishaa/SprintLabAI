@@ -198,21 +198,90 @@ def clean_spoken_text(text: str) -> str:
 
 
 
+def split_for_coaching_delivery(text: str) -> list[tuple[str, float]]:
+    """Split replies into short spoken units with natural sentence/paragraph pauses."""
+    units: list[tuple[str, float]] = []
+    paragraphs = [part.strip() for part in re.split(r"\n\s*\n", text) if part.strip()]
+
+    for paragraph in paragraphs:
+        # Split at sentence boundaries while keeping punctuation with each sentence.
+        sentences = re.split(r'(?<=[.!?])\s+(?=[A-Z0-9“"\'])', paragraph)
+        sentences = [sentence.strip() for sentence in sentences if sentence.strip()]
+
+        # Keep long sentences in manageable chunks without dropping any words.
+        for sentence in sentences:
+            if len(sentence) <= 240:
+                units.append((sentence, 0.28))
+                continue
+
+            clauses = re.split(r'(?<=[,;:])\s+', sentence)
+            current = ""
+            for clause in clauses:
+                candidate = f"{current} {clause}".strip()
+                if current and len(candidate) > 180:
+                    units.append((current, 0.22))
+                    current = clause
+                else:
+                    current = candidate
+            if current:
+                units.append((current, 0.28))
+
+        if units:
+            # A longer pause between paragraphs/sections than between sentences.
+            units[-1] = (units[-1][0], 0.58)
+
+    return units
+
+
 @app.post("/api/tts")
 def text_to_speech(request: SpeechRequest):
-    """Synthesize cleaned, paced speech locally and return a WAV audio stream."""
+    """Synthesize short coaching phrases and join them with deliberate pauses."""
     spoken_text = clean_spoken_text(request.text)
     if not spoken_text:
         raise HTTPException(status_code=400, detail="There is no readable text to speak.")
+
     voice = get_piper_voice()
-    audio_buffer = BytesIO()
+    output_buffer = BytesIO()
+
     try:
         from piper import SynthesisConfig
-        # Slightly slower delivery and a little more variation than Piper defaults.
-        synthesis = SynthesisConfig(length_scale=1.04, noise_scale=0.72, noise_w_scale=0.85)
-        with wave.open(audio_buffer, "wb") as wav_file:
-            voice.synthesize_wav(spoken_text, wav_file, syn_config=synthesis)
-        audio_buffer.seek(0)
-        return StreamingResponse(audio_buffer, media_type="audio/wav")
+
+        synthesis = SynthesisConfig(length_scale=1.02, noise_scale=0.72, noise_w_scale=0.85)
+        audio_segments: list[tuple[bytes, float]] = []
+        audio_params = None
+
+        for phrase, pause_seconds in split_for_coaching_delivery(spoken_text):
+            phrase_buffer = BytesIO()
+            with wave.open(phrase_buffer, "wb") as phrase_wav:
+                voice.synthesize_wav(phrase, phrase_wav, syn_config=synthesis)
+
+            phrase_buffer.seek(0)
+            with wave.open(phrase_buffer, "rb") as phrase_wav:
+                params = phrase_wav.getparams()
+                if audio_params is None:
+                    audio_params = params
+                elif (params.nchannels, params.sampwidth, params.framerate) != (
+                    audio_params.nchannels, audio_params.sampwidth, audio_params.framerate
+                ):
+                    raise ValueError("Piper returned inconsistent audio formats between phrases.")
+                audio_segments.append((phrase_wav.readframes(phrase_wav.getnframes()), pause_seconds))
+
+        if not audio_params or not audio_segments:
+            raise ValueError("Piper did not generate any audio.")
+
+        silence_frame = b"\x00" * audio_params.sampwidth * audio_params.nchannels
+        with wave.open(output_buffer, "wb") as final_wav:
+            final_wav.setnchannels(audio_params.nchannels)
+            final_wav.setsampwidth(audio_params.sampwidth)
+            final_wav.setframerate(audio_params.framerate)
+
+            for index, (frames, pause_seconds) in enumerate(audio_segments):
+                final_wav.writeframes(frames)
+                if index < len(audio_segments) - 1:
+                    silence_frames = int(audio_params.framerate * pause_seconds)
+                    final_wav.writeframes(silence_frame * silence_frames)
+
+        output_buffer.seek(0)
+        return StreamingResponse(output_buffer, media_type="audio/wav")
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Piper speech synthesis failed: {exc}") from exc
