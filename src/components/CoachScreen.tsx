@@ -21,14 +21,38 @@ export default function CoachScreen() {
   const [sending, setSending] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [voiceStatus, setVoiceStatus] = useState('Browser voice');
 
-  function speakReply(text: string) {
-    if (!voiceEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 1;
-    utterance.pitch = 1;
-    window.speechSynthesis.speak(utterance);
+  async function speakReply(text: string) {
+    if (!voiceEnabled || typeof window === 'undefined') return;
+    window.speechSynthesis?.cancel();
+    try {
+      const response = await fetch('http://127.0.0.1:8000/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.detail || 'Piper is not ready');
+      }
+      const audioUrl = URL.createObjectURL(await response.blob());
+      const audio = new Audio(audioUrl);
+      audio.onended = () => URL.revokeObjectURL(audioUrl);
+      audio.onerror = () => URL.revokeObjectURL(audioUrl);
+      await audio.play();
+      setVoiceStatus('Piper local voice');
+    } catch {
+      if (!('speechSynthesis' in window)) {
+        setVoiceStatus('Voice unavailable');
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 1;
+      utterance.pitch = 1;
+      window.speechSynthesis.speak(utterance);
+      setVoiceStatus('Browser voice (Piper not installed yet)');
+    }
   }
   const today = todayStr();
 
@@ -265,7 +289,7 @@ export default function CoachScreen() {
             {sending ? '…' : 'Send'}
           </button>
         </form>
-        <p className="mt-2 text-[10px] text-zinc-600">Spoken replies use your browser's built-in voice. For local development on this computer only. The coach does not diagnose injuries or replace professional medical care.</p>
+        <p className="mt-2 text-[10px] text-zinc-600">Voice engine: {voiceStatus}. Piper is preferred when installed; browser speech is the fallback. The local backend is for development on this computer only.</p>
       </Card>
 
       <SectionTitle>Coaching insights</SectionTitle>
