@@ -6,16 +6,22 @@ should not be exposed to the public internet without authentication.
 from __future__ import annotations
 
 import os
+from functools import lru_cache
+from io import BytesIO
+from pathlib import Path
 from typing import Literal
+import wave
 
 import httpx
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
 OLLAMA_TIMEOUT_SECONDS = float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "120"))
+PIPER_MODEL_PATH = Path(os.getenv("PIPER_MODEL_PATH", str(Path(__file__).parent / "voices" / "en_US-lessac-medium.onnx")))
 
 SYSTEM_PROMPT = """You are SprintLabAI, a knowledgeable, conversational sprint coach.
 You support athletes with sprint training explanations, session execution,
@@ -50,6 +56,9 @@ class CoachRequest(BaseModel):
 class CoachResponse(BaseModel):
     reply: str
     model: str
+
+class SpeechRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
 
 app = FastAPI(title="SprintLabAI Local Coach", version="0.1.0")
 
@@ -146,3 +155,37 @@ async def chat(request: CoachRequest):
             status_code=502,
             detail=f"Ollama returned HTTP {exc.response.status_code}. Check that the model is installed.",
         ) from exc
+
+
+@lru_cache(maxsize=1)
+def get_piper_voice():
+    """Load the configured Piper voice once and reuse it between requests."""
+    if not PIPER_MODEL_PATH.is_file():
+        raise HTTPException(
+            status_code=503,
+            detail=f"Piper voice model not found at {PIPER_MODEL_PATH}. Install Piper and download the configured voice.",
+        )
+    try:
+        from piper import PiperVoice
+        return PiperVoice.load(str(PIPER_MODEL_PATH))
+    except ImportError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Piper is not installed. Run: py -m pip install piper-tts",
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not load Piper voice: {exc}") from exc
+
+
+@app.post("/api/tts")
+def text_to_speech(request: SpeechRequest):
+    """Synthesize speech locally and return a WAV audio stream."""
+    voice = get_piper_voice()
+    audio_buffer = BytesIO()
+    try:
+        with wave.open(audio_buffer, "wb") as wav_file:
+            voice.synthesize_wav(request.text, wav_file)
+        audio_buffer.seek(0)
+        return StreamingResponse(audio_buffer, media_type="audio/wav")
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Piper speech synthesis failed: {exc}") from exc
