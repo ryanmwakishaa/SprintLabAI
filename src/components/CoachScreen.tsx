@@ -1,10 +1,12 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Sparkles, TrendingUp, TriangleAlert } from 'lucide-react';
 import { useData, todayStr } from '../lib/data';
 import { assessReadiness, analyseMetricProgress, shouldRecommendDeload } from '../lib/coach';
 import { currentPhase, PHASE_DESCRIPTIONS } from '../lib/periodisation';
 import { Card, PageHeader, SectionTitle } from './ui';
 import type { PerformanceMetric } from '../lib/types';
+
+interface ChatMessage { role: 'user' | 'assistant'; content: string }
 
 interface Insight {
   tone: 'good' | 'warn' | 'bad' | 'info';
@@ -14,7 +16,72 @@ interface Insight {
 
 export default function CoachScreen() {
   const { sessions, readinessLogs, results, phases, profile } = useData();
+  const [chat, setChat] = useState<ChatMessage[]>([]);
+  const [message, setMessage] = useState('');
+  const [sending, setSending] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
   const today = todayStr();
+
+  async function sendMessage(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = message.trim();
+    if (!trimmed || sending) return;
+    const nextChat: ChatMessage[] = [...chat, { role: 'user', content: trimmed }];
+    setChat(nextChat);
+    setMessage('');
+    setSending(true);
+    setChatError(null);
+    try {
+      const todayReadiness = readinessLogs.find((r) => r.log_date === today);
+      const recentSessions = sessions.slice(0, 7).map((s) => ({
+        date: s.session_date,
+        title: s.title,
+        day_type: s.day_type,
+        status: s.status,
+        intensity: s.intensity,
+        objective: s.objective,
+      }));
+      const response = await fetch('http://127.0.0.1:8000/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: trimmed,
+          athlete_context: profile ? {
+            name: profile.display_name,
+            events: profile.events,
+            level: profile.level,
+            background: profile.background,
+            ambition: profile.ambition,
+            height_cm: profile.height_cm,
+            weight_kg: profile.weight_kg,
+            personal_best_100m: profile.pb_100,
+            personal_best_200m: profile.pb_200,
+            gym_access: false,
+            available_equipment: ['speed bands', 'resistance bands', 'ankle weights'],
+          } : { gym_access: false, available_equipment: ['speed bands', 'resistance bands', 'ankle weights'] },
+          session_context: {
+            date: today,
+            readiness: todayReadiness ? {
+              score: todayReadiness.readiness_score,
+              sleep_hours: todayReadiness.sleep_hours,
+              soreness: todayReadiness.soreness,
+              fatigue: todayReadiness.fatigue,
+              energy: todayReadiness.energy,
+            } : null,
+            recent_sessions: recentSessions,
+          },
+          conversation_history: chat.slice(-10),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || 'The local coach could not respond.');
+      setChat([...nextChat, { role: 'assistant', content: data.reply }]);
+    } catch (error) {
+      setChatError(error instanceof Error ? error.message : 'Could not reach the local coach.');
+    } finally {
+      setSending(false);
+    }
+  }
 
   const insights = useMemo<Insight[]>(() => {
     const out: Insight[] = [];
@@ -140,6 +207,43 @@ export default function CoachScreen() {
           </div>
         </Card>
       )}
+
+      <Card className="border-sky-500/20 bg-sky-500/[0.04]">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold text-white">Talk to your local AI coach</h2>
+            <p className="mt-1 text-xs text-zinc-500">Powered by Qwen running on your computer. No OpenAI API required.</p>
+          </div>
+          <span className="rounded-full border border-emerald-500/30 px-2 py-1 text-[10px] font-medium text-emerald-400">LOCAL</span>
+        </div>
+        <div className="mb-3 max-h-80 space-y-3 overflow-y-auto rounded-xl bg-black/20 p-3">
+          {chat.length === 0 && (
+            <p className="text-sm leading-relaxed text-zinc-400">Ask about today's session, sprint mechanics, recovery, or how to adapt training around your available equipment.</p>
+          )}
+          {chat.map((item, index) => (
+            <div key={index} className={item.role === 'user' ? 'ml-6 rounded-xl bg-emerald-500/10 p-3' : 'mr-4 rounded-xl bg-white/5 p-3'}>
+              <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">{item.role === 'user' ? 'You' : 'SprintLabAI Coach'}</p>
+              <p className="whitespace-pre-wrap text-sm leading-relaxed text-zinc-200">{item.content}</p>
+            </div>
+          ))}
+          {sending && <p className="text-xs text-sky-300">Coach is thinking…</p>}
+        </div>
+        {chatError && <p className="mb-3 text-xs text-red-400">{chatError} Make sure the local Python backend and Ollama are running.</p>}
+        <form onSubmit={sendMessage} className="flex gap-2">
+          <input
+            value={message}
+            onChange={(event) => setMessage(event.target.value)}
+            placeholder="Ask your coach something…"
+            maxLength={4000}
+            className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-emerald-500/50"
+            disabled={sending}
+          />
+          <button type="submit" disabled={sending || !message.trim()} className="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-zinc-950 disabled:cursor-not-allowed disabled:opacity-40">
+            {sending ? '…' : 'Send'}
+          </button>
+        </form>
+        <p className="mt-2 text-[10px] text-zinc-600">For local development on this computer only. The coach does not diagnose injuries or replace professional medical care.</p>
+      </Card>
 
       <SectionTitle>Coaching insights</SectionTitle>
       <div className="space-y-2">
